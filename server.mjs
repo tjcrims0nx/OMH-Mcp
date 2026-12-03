@@ -52,6 +52,14 @@ const ASK_TOOLS = ['omh_queue_read', 'omh_skill_propose', 'omh_agent_send'];
 
 const MANIFEST_NAME = /^[a-z][a-z0-9.-]{1,63}$/;
 const MANIFEST_VERSION = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?$/;
+// Capability names are tool names, and OMH tool names contain
+// underscores (omh_status, omjb_list_runs), so the capability pattern
+// allows them. Note the harness registry's own pattern
+// (modules/plugin-registry.mjs) does not include underscore, so as
+// written it would reject a manifest whose capabilities are tool
+// names — that registry needs the same one-character fix before this
+// manifest can be registered there; see README.md.
+const MANIFEST_CAPABILITY = /^[a-z][a-z0-9._-]{1,63}$/;
 
 // The OMH plugin-registry manifest rules (modules/plugin-registry.mjs):
 // lowercase-dotted name, semver version, description at most 1000 chars,
@@ -62,7 +70,7 @@ export function validateManifest(manifest) {
   if (typeof name !== 'string' || !MANIFEST_NAME.test(name)) throw new TypeError('Invalid plugin manifest name');
   if (typeof version !== 'string' || !MANIFEST_VERSION.test(version)) throw new TypeError('Invalid plugin manifest version');
   if (typeof description !== 'string' || description.length > 1000) throw new TypeError('Invalid plugin manifest description');
-  if (!Array.isArray(capabilities) || capabilities.length > 100 || !capabilities.every(c => typeof c === 'string' && MANIFEST_NAME.test(c))) {
+  if (!Array.isArray(capabilities) || capabilities.length > 100 || !capabilities.every(c => typeof c === 'string' && MANIFEST_CAPABILITY.test(c))) {
     throw new TypeError('Invalid plugin manifest capabilities');
   }
   return manifest;

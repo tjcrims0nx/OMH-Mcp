@@ -89,7 +89,13 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol
   format — lowercase-dotted name `omh-mcp`, semver `0.1.0`,
   capabilities exactly the 15 tool names. The server validates the
   manifest at startup and refuses to start when it is invalid or its
-  capabilities do not match the tools it exposes.
+  capabilities do not match the tools it exposes. One known gap:
+  the harness registry's capability pattern
+  (`modules/plugin-registry.mjs`) does not allow underscores, so as
+  written it would reject a manifest whose capabilities are OMH tool
+  names (`omh_status`, `omjb_list_runs`, …). This plugin's validator
+  accepts underscores in capabilities; the registry needs the same
+  one-character fix before this manifest can be registered there.
 - **Tool policy**: read tools are allowlisted; `omh_queue_read`,
   `omh_skill_propose`, and `omh_agent_send` are ask-path tools and
   are denied (`approval-required`) unless

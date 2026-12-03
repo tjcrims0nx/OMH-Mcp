@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run the node:test suite
-        run: node --test tests/
+        run: node --test tests/server.test.mjs
       - name: Smoke-test the stdio server
         shell: bash
         run: |

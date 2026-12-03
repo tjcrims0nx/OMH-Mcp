@@ -245,23 +245,49 @@ test('the server refuses to start on an invalid manifest', async () => {
   assert.match(stderr, /refusing to start/);
 });
 
-test('the server answers initialize and tools/list over stdio', async () => {
+test('the server answers initialize and tools/list over stdio', async t => {
+  // Drive the server request/response, like the harness mcp-stdio test:
+  // writing all input at once and closing stdin races the readline
+  // iterator and drops buffered lines, so each request awaits its reply.
   const fix = await fixture();
-  const input = [
-    JSON.stringify({jsonrpc: '2.0', id: 1, method: 'initialize', params: {protocolVersion: '2025-11-25'}}),
-    JSON.stringify({jsonrpc: '2.0', id: 2, method: 'tools/list'}),
-    JSON.stringify({jsonrpc: '2.0', id: 3, method: 'ping'}),
-  ].join('\n') + '\n';
-  const {stdout, stderr} = await new Promise((resolvePromise, rejectPromise) => {
-    execFile(process.execPath, [SERVER], {
-      env: {...process.env, OMH_WORKSPACE: fix.workspace},
-      input, timeout: 10000,
-    }, (error, out, err) => (error ? rejectPromise(error) : resolvePromise({stdout: out, stderr: err})));
+  const {spawn} = await import('node:child_process');
+  const {once} = await import('node:events');
+  const child = spawn(process.execPath, [SERVER], {
+    env: {...process.env, OMH_WORKSPACE: fix.workspace},
+    stdio: ['pipe', 'pipe', 'pipe'],
   });
+  let stdout = '', stderr = '';
+  const pending = new Map();
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', chunk => { stderr += chunk; });
+  child.stdout.on('data', chunk => {
+    stdout += chunk;
+    let index;
+    while ((index = stdout.indexOf('\n')) !== -1) {
+      const line = stdout.slice(0, index);
+      stdout = stdout.slice(index + 1);
+      if (!line.trim()) continue;
+      const message = JSON.parse(line);
+      const waiter = pending.get(message.id);
+      if (waiter) { pending.delete(message.id); waiter.resolve(message); }
+    }
+  });
+  const send = (id, method, params) => new Promise((resolve, reject) => {
+    pending.set(id, {resolve, reject});
+    child.stdin.write(JSON.stringify({jsonrpc: '2.0', id, method, params}) + '\n', error => {
+      if (error) { pending.delete(id); reject(error); }
+    });
+  });
+  t.after(async () => {
+    child.stdin.end();
+    if (child.exitCode === null) { child.kill('SIGKILL'); await once(child, 'close').catch(() => {}); }
+  });
+  const init = await send(1, 'initialize', {protocolVersion: '2025-11-25'});
+  assert.equal(init.result.serverInfo.name, SERVER_NAME);
+  const list = await send(2, 'tools/list', {});
+  assert.equal(list.result.tools.length, 15);
+  const ping = await send(3, 'ping', {});
+  assert.deepEqual(ping.result, {});
   assert.equal(stderr, '');
-  const lines = stdout.trim().split('\n').map(line => JSON.parse(line));
-  assert.equal(lines.length, 3);
-  assert.equal(lines[0].result.serverInfo.name, SERVER_NAME);
-  assert.equal(lines[1].result.tools.length, 15);
-  assert.deepEqual(lines[2].result, {});
 });
