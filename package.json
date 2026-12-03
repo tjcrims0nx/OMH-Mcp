@@ -1,0 +1,1 @@
+{"bin":{"omh-mcp":"server.mjs"},"description":"Standalone MCP plugin for OpenMind Harness (OMH) — exposes the full OMH tool surface over MCP","engines":{"node":">=22"},"license":"MIT","name":"omh-mcp","scripts":{"start":"node server.mjs","test":"node --test tests/"},"type":"module","version":"0.1.0"}
