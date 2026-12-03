@@ -25,4 +25,6 @@ jobs:
       - name: Smoke-test the stdio server
         shell: bash
         run: |
-          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | node server.mjs | grep -q '"name":"omh-mcp"'
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | node server.mjs > smoke-output.jsonl
+          grep -q '"name":"omh-mcp"' smoke-output.jsonl
+          grep -q '"name":"omjb_status"' smoke-output.jsonl
